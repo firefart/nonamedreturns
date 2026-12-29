@@ -77,11 +77,15 @@ func run(pass *analysis.Pass) (any, error) {
 			var referenced map[types.Object]bool
 			var hasNakedReturn bool
 			usageComputed := false
+			var deferUsed, assigned map[types.Object]bool
+			var hasReturnWithResults bool
 
 			for _, p := range funcResults.List {
 				if len(p.Names) == 0 {
 					continue
 				}
+
+				isError := types.Identical(pass.TypesInfo.TypeOf(p.Type), errorType)
 
 				for _, n := range p.Names {
 					if n.Name == "_" {
@@ -94,6 +98,15 @@ func run(pass *analysis.Pass) (any, error) {
 					}
 
 					obj := pass.TypesInfo.ObjectOf(n)
+					if !reportErrorInDefer && isError {
+						if deferUsed == nil {
+							deferUsed, assigned, hasReturnWithResults = collectDeferUsageAndAssignments(funcBody, pass.TypesInfo)
+						}
+						if deferUsed[obj] && (assigned[obj] || hasReturnWithResults) {
+							continue
+						}
+					}
+
 					if referenced[obj] || hasNakedReturn {
 						pass.Reportf(n.Pos(), "named return %q with type %q must not be referenced or used by a naked return", n.Name, types.ExprString(p.Type))
 					}

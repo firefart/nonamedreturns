@@ -38,8 +38,8 @@ func nakedReturnMulti() (a int, b string) { // want `named return "a" with type 
 	return
 }
 
-// reported: referenced inside a defer (no exemption in this mode)
-func referencedInDefer() (err error) { // want `named return "err" with type "error" must not be referenced or used by a naked return`
+// allowed when report-error-in-defer is false: error modified inside a defer
+func referencedInDefer() (err error) {
 	defer func() {
 		err = nil
 	}()
@@ -113,4 +113,15 @@ func nakedReturnInNestedClosure() (sum int) {
 	f := func() { return }
 	f()
 	return 1
+}
+
+// allowed when report-error-in-defer is false: error inspected in defer and
+// populated via explicit return values, while "sum" is documentation-only.
+func errorInDeferWithUnusedNamedReturn() (sum int, err error) {
+	defer func() {
+		if err != nil {
+			_ = err
+		}
+	}()
+	return 1, errors.New("x")
 }
